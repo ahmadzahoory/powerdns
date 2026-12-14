@@ -61,7 +61,13 @@ main() {
  run 'Required commands' bash -c 'command -v pdnsutil && command -v dig && command -v pdns_server' || return
  run 'Authoritative IP present' bash -c 'ip -4 -o addr show | grep -F " 192.168.0.10/"' || return
  run 'Authoritative service active'  sudo systemctl is-active pdns || return
- run 'PowerDNS version' pdns_server --version || return
+ run 'PowerDNS version' bash -c '
+   output=$(pdns_server --version 2>&1); rc=$?
+   printf "%s\n" "$output"
+   if [[ $rc != 0 && $rc != 99 ]]; then exit "$rc"; fi
+   version=$(printf "%s\n" "$output" | grep -m1 -E "PowerDNS Authoritative Server [0-9]+\.[0-9]+") || exit 1
+   printf "Detected: %s (original exit=%s)\n" "$version" "$rc"
+ ' || return
  # Fresh zones only: never overwrite an existing zone.
  local zones
  zones=$(pdns list-all-zones) || { record 'Read existing zones' FAIL 'pdnsutil failed'; return 1; }
